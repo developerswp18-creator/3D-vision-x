@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VISION X - Next Gen Spatial Computing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100;200;300;400;500;600;700;800;900&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0a0a0f;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        #three-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .content-layer {
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .content-layer * {
+            pointer-events: auto;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .glass-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(0, 255, 255, 0.3);
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 60px rgba(0, 255, 255, 0.1), 0 0 40px rgba(0, 255, 255, 0.05);
+        }
+
+        .glow-btn {
+            position: relative;
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.15), rgba(120, 0, 255, 0.15));
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            backdrop-filter: blur(10px);
+            transition: all 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+            overflow: hidden;
+        }
+
+        .glow-btn::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            background: linear-gradient(135deg, #00ffff, #7800ff, #00ffff);
+            border-radius: inherit;
+            z-index: -1;
+            opacity: 0;
+            transition: opacity 0.4s;
+            filter: blur(8px);
+        }
+
+        .glow-btn:hover::before {
+            opacity: 0.6;
+        }
+
+        .glow-btn:hover {
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.25), rgba(120, 0, 255, 0.25));
+            border-color: rgba(0, 255, 255, 0.6);
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .nav-link {
+            position: relative;
+            transition: color 0.3s;
+        }
+
+        .nav-link::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            left: 0;
+            width: 0;
+            height: 1px;
+            background: linear-gradient(90deg, #00ffff, #7800ff);
+            transition: width 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .nav-link:hover::after {
+            width: 100%;
+        }
+
+        .nav-link:hover {
+            color: #00ffff;
+        }
+
+        .text-gradient {
+            background: linear-gradient(135deg, #ffffff 0%, #00ffff 50%, #7800ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .text-gradient-cyan {
+            background: linear-gradient(135deg, #00ffff, #00aaff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .text-gradient-purple {
+            background: linear-gradient(135deg, #7800ff, #ff00ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hotspot {
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .hotspot.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .hotspot-card {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(30px);
+            border: 1px solid rgba(0, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 20px 24px;
+            max-width: 280px;
+        }
+
+        .hotspot-dot {
+            width: 12px;
+            height: 12px;
+            background: #00ffff;
+            border-radius: 50%;
+            position: relative;
+            animation: pulse-dot 2s infinite;
+        }
+
+        .hotspot-dot::before {
+            content: '';
+            position: absolute;
+            inset: -6px;
+            border: 1px solid rgba(0, 255, 255, 0.4);
+            border-radius: 50%;
+            animation: pulse-ring 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { box-shadow: 0 0 10px rgba(0, 255, 255, 0.6); }
+            50% { box-shadow: 0 0 25px rgba(0, 255, 255, 0.9); }
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(2.5); opacity: 0; }
+        }
+
+        .section-divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 255, 0.2), rgba(120, 0, 255, 0.2), transparent);
+        }
+
+        .stat-bar {
+            height: 2px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 1px;
+            overflow: hidden;
+        }
+
+        .stat-bar-fill {
+            height: 100%;
+            border-radius: 1px;
+            background: linear-gradient(90deg, #00ffff, #7800ff);
+            transition: width 1s cubic-bezier(0.23, 1, 0.32, 1);
+        }
+
+        .scroll-indicator {
+            animation: scroll-bounce 2s infinite;
+        }
+
+        @keyframes scroll-bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(10px); }
+            60% { transform: translateY(5px); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #0a0a0f;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #00ffff, #7800ff);
+            border-radius: 3px;
+        }
+
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.1), rgba(120, 0, 255, 0.1));
+            border: 1px solid rgba(0, 255, 255, 0.15);
+            font-size: 20px;
+        }
+
+        .line-glow {
+            position: absolute;
+            width: 1px;
+            background: linear-gradient(180deg, transparent, rgba(0, 255, 255, 0.3), transparent);
+        }
+
+        #fps-counter, #canvas-status {
+            font-family: 'Inter', monospace;
+            font-size: 11px;
+            letter-spacing: 0.05em;
+        }
+
+        .hero-subtitle {
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+        }
+
+        .micro-text {
+            font-size: 10px;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="three-canvas"></canvas>
+
+    <div class="content-layer">
+        <!-- HEADER -->
+        <header id="main-header" class="fixed top-0 left-0 w-full z-50 transition-all duration-500">
+            <div class="glass">
+                <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center">
+                            <span class="text-white font-bold text-sm">VX</span>
+                        </div>
+                        <span class="font-semibold text-lg tracking-tight">VISION<span class="text-cyan-400">X</span></span>
+                    </div>
+                    <nav class="hidden md:flex items-center gap-8">
+                        <a href="#hero" class="nav-link text-sm text-gray-300">Overview</a>
+                        <a href="#exploded" class="nav-link text-sm text-gray-300">Technology</a>
+                        <a href="#features" class="nav-link text-sm text-gray-300">Features</a>
+                        <a href="#specs" class="nav-link text-sm text-gray-300">Specs</a>
+                    </nav>
+                    <button class="glow-btn px-5 py-2 rounded-full text-sm font-medium text-white">
+                        Pre-Order
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- HERO SECTION -->
+        <section id="hero" class="relative min-h-screen flex flex-col items-center justify-center px-6">
+            <div class="text-center max-w-5xl mx-auto">
+                <p class="hero-subtitle text-xs md:text-sm text-cyan-400/60 mb-6 tracking-[0.3em]" id="hero-subtitle">
+                    Introducing the Future
+                </p>
+                <h1 id="hero-title" class="text-5xl md:text-7xl lg:text-8xl font-bold tracking-tight leading-none mb-6">
+                    <span class="block text-gradient">VISION X</span>
+                    <span class="block text-2xl md:text-3xl lg:text-4xl font-light text-gray-400 mt-4 tracking-wide">
+                        NEXT GEN SPATIAL COMPUTING
+                    </span>
+                </h1>
+                <p id="hero-desc" class="text-gray-500 text-base md:text-lg max-w-2xl mx-auto mb-10 leading-relaxed">
+                    Experience reality reimagined through quantum-powered spatial awareness,
+                    neural interfaces, and photon-accurate holographic rendering.
+                </p>
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <button class="glow-btn px-8 py-3 rounded-full text-sm font-semibold text-white tracking-wide">
+                        Explore Experience →
+                    </button>
+                    <button class="px-8 py-3 rounded-full text-sm font-medium text-gray-400 border border-gray-800 hover:border-gray-600 transition-all duration-300">
+                        Watch Film
+                    </button>
+                </div>
+            </div>
+
+            <div class="absolute bottom-10 left-1/2 -translate-x-1/2 scroll-indicator">
+                <div class="flex flex-col items-center gap-2">
+                    <span class="micro-text">Scroll to Explore</span>
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" class="text-gray-600">
+                        <path d="M10 4v12m0 0l-4-4m4 4l4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- EXPLODED VIEW / TECHNOLOGY SECTION -->
+        <section id="exploded" class="relative min-h-[200vh] flex items-start justify-center px-6">
+            <div class="sticky top-0 h-screen w-full flex items-center justify-center">
+                <div class="max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                    <div class="order-2 lg:order-1">
+                        <div class="space-y-8">
+                            <div>
+                                <p class="micro-text text-cyan-400/60 mb-3">Advanced Architecture</p>
+                                <h2 id="tech-title" class="text-3xl md:text-5xl font-bold tracking-tight mb-4">
+                                    Engineered for the <span class="text-gradient-cyan">Impossible</span>
+                                </h2>
+                                <p id="tech-desc" class="text-gray-500 leading-relaxed">
+                                    Every component has been reimagined from the atomic level up. 
+                                    Our proprietary quantum-mesh architecture delivers performance 
+                                    that was science fiction just years ago.
+                                </p>
+                            </div>
+
+                            <!-- Hotspots -->
+                            <div class="space-y-4">
+                                <div class="hotspot" id="hotspot-1">
+                                    <div class="hotspot-card flex items-start gap-4">
+                                        <div class="hotspot-dot mt-1 flex-shrink-0"></div>
+                                        <div>
+                                            <h3 class="font-semibold text-sm text-cyan-300 mb-1">Neuro-Engine Processor</h3>
+                                            <p class="text-xs text-gray-500 leading-relaxed">18-core neural processing unit with 32 trillion operations per second. Real-time environment mapping at quantum precision.</p>
+                                            <div class="mt-2 stat-bar w-full">
+                                                <div class="stat-bar-fill" style="width: 0%" data-width="92%"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="hotspot" id="hotspot-2">
+                                    <div class="hotspot-card flex items-start gap-4">
+                                        <div class="hotspot-dot mt-1 flex-shrink-0" style="background: #7800ff; animation-name: pulse-dot-purple;"></div>
+                                        <div>
+                                            <h3 class="font-semibold text-sm text-purple-300 mb-1">8K Micro-OLED Array</h3>
+                                            <p class="text-xs text-gray-500 leading-relaxed">Dual 8K micro-OLED displays with 10,000 nits peak brightness. HDR beyond human visual perception limits.</p>
+                                            <div class="mt-2 stat-bar w-full">
+                                                <div class="stat-bar-fill" style="width: 0%" data-width="88%"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="hotspot" id="hotspot-3">
+                                    <div class="hotspot-card flex items-start gap-4">
+                                        <div class="hotspot-dot mt-1 flex-shrink-0" style="background: #ff0080;"></div>
+                                        <div>
+                                            <h3 class="font-semibold text-sm text-pink-300 mb-1">Quantum Haptic Feedback</h3>
+                                            <p class="text-xs text-gray-500 leading-relaxed">256 micro-actuators create tactile sensations indistinguishable from physical contact. Feel the digital world.</p>
+                                            <div class="mt-2 stat-bar w-full">
+                                                <div class="stat-bar-fill" style="width: 0%" data-width="95%"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="order-1 lg:order-2 h-[400px] lg:h-[500px]">
+                        <!-- 3D canvas takes this space -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FEATURES GRID -->
+        <section id="features" class="relative py-32 px-6">
+            <div class="max-w-7xl mx-auto">
+                <div class="text-center mb-16">
+                    <p class="micro-text text-cyan-400/60 mb-3">Capabilities</p>
+                    <h2 class="text-3xl md:text-5xl font-bold tracking-tight mb-4 feature-title">
+                        Beyond <span class="text-gradient-purple">Imagination</span>
+                    </h2>
+                    <p class="text-gray-500 max-w-xl mx-auto feature-desc">
+                        Three pillars of innovation that redefine what's possible in spatial computing.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="glass-card rounded-2xl p-8 feature-card">
+                        <div class="feature-icon mb-6">
+                            <span>🧠</span>
+                        </div>
+                        <h3 class="font-semibold text-lg mb-3">Neural Interface</h3>
+                        <p class="text-sm text-gray-500 leading-relaxed mb-4">
+                            Direct neural pathway communication enables thought-speed interaction. 
+                            No controllers, no gestures — just pure intention.
+                        </p>
+                        <div class="flex items-center gap-2 text-cyan-400 text-xs font-medium">
+                            <span>Learn more</span>
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                                <path d="M2 6h8m0 0L7 3m3 3L7 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-8 feature-card">
+                        <div class="feature-icon mb-6">
+                            <span>✨</span>
+                        </div>
+                        <h3 class="font-semibold text-lg mb-3">Photon Rendering</h3>
+                        <p class="text-sm text-gray-500 leading-relaxed mb-4">
+                            Ray-traced photons at the speed of light. Every reflection, refraction, 
+                            and shadow computed in real-time with physical accuracy.
+                        </p>
+                        <div class="flex items-center gap-2 text-purple-400 text-xs font-medium">
+                            <span>Learn more</span>
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                                <path d="M2 6h8m0 0L7 3m3 3L7 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-8 feature-card">
+                        <div class="feature-icon mb-6">
+                            <span>🌐</span>
+                        </div>
+                        <h3 class="font-semibold text-lg mb-3">Spatial Mesh</h3>
+                        <p class="text-sm text-gray-500 leading-relaxed mb-4">
+                            Real-time environmental scanning creates a persistent digital twin 
+                            of your world, enabling seamless AR/VR blending.
+                        </p>
+                        <div class="flex items-center gap-2 text-pink-400 text-xs font-medium">
+                            <span>Learn more</span>
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                                <path d="M2 6h8m0 0L7 3m3 3L7 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SPECS SECTION -->
+        <section id="specs" class="relative py-32 px-6">
+            <div class="section-divider mb-32"></div>
+            <div class="max-w-7xl mx-auto">
+                <div class="text-center mb-16">
+                    <p class="micro-text text-cyan-400/60 mb-3">Technical Specifications</p>
+                    <h2 class="text-3xl md:text-5xl font-bold tracking-tight spec-title">
+                        The <span class="text-gradient">Numbers</span>
+                    </h2>
+                </div>
+
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-8 spec-grid">
+                    <div class="text-center spec-item">
+                        <div class="text-3xl md:text-4xl font-bold text-gradient-cyan mb-2">18</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wider">Neural Cores</div>
+                    </div>
+                    <div class="text-center spec-item">
+                        <div class="text-3xl md:text-4xl font-bold text-gradient-purple mb-2">8K×2</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wider">Resolution</div>
+                    </div>
+                    <div class="text-center spec-item">
+                        <div class="text-3xl md:text-4xl font-bold text-gradient-cyan mb-2">120°</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wider">Field of View</div>
+                    </div>
+                    <div class="text-center spec-item">
+                        <div class="text-3xl md:text-4xl font-bold text-gradient-purple mb-2">256</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wider">Haptic Points</div>
+                    </div>
+                    <div class="text-center spec-item">
+                        <div class="text-3xl md:text-4xl font-bold text-gradient-cyan mb-2">32T</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wider">Ops/Second</div>
+                    </div>
+                    <div class="text-center spec-item">
+                        <div class="text-3xl md:text-4xl font-bold text-gradient-purple mb-2">6h</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wider">Battery Life</div>
+                    </div>
+                    <div class="text-center spec-item">
+                        <div class="text-3xl md:text-4xl font-bold text-gradient-cyan mb-2">353g</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wider">Weight</div>
+                    </div>
+                    <div class="text-center spec-item">
+                        <div class="text-3xl md:text-4xl font-bold text-gradient-purple mb-2">∞</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wider">Possibilities</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CTA Section -->
+        <section class="relative py-32 px-6">
+            <div class="max-w-4xl mx-auto text-center">
+                <h2 class="text-4xl md:text-6xl font-bold tracking-tight mb-6 cta-title">
+                    Ready to See <span class="text-gradient">Beyond?</span>
+                </h2>
+                <p class="text-gray-500 text-lg mb-10 max-w-xl mx-auto cta-desc">
+                    Join the next evolution of human-computer interaction. 
+                    Pre-order now and be among the first to experience the future.
+                </p>
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <button class="glow-btn px-10 py-4 rounded-full text-base font-semibold text-white tracking-wide">
+                        Pre-Order — $3,499
+                    </button>
+                </div>
+                <p class="micro-text mt-6 text-gray-600">Ships Q2 2025 · Free Carbon-Neutral Shipping</p>
+            </div>
+        </section>
+
+        <!-- FOOTER -->
+        <footer class="relative border-t border-gray-900 py-12 px-6">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col md:flex-row items-center justify-between gap-8">
+                    <div class="flex items-center gap-6">
+                        <div class="flex items-center gap-2">
+                            <div class="w-6 h-6 rounded-md bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center">
+                                <span class="text-white font-bold text-[10px]">VX</span>
+                            </div>
+                            <span class="font-medium text-sm text-gray-400">VISION X</span>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <a href="#" class="text-gray-600 hover:text-cyan-400 transition-colors text-xs">Twitter</a>
+                            <a href="#" class="text-gray-600 hover:text-cyan-400 transition-colors text-xs">Instagram</a>
+                            <a href="#" class="text-gray-600 hover:text-cyan-400 transition-colors text-xs">YouTube</a>
+                            <a href="#" class="text-gray-600 hover:text-cyan-400 transition-colors text-xs">Discord</a>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-6">
+                        <div class="flex items-center gap-2">
+                            <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                            <span id="canvas-status" class="text-gray-600">WebGL Active</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-gray-700">FPS:</span>
+                            <span id="fps-counter" class="text-cyan-400 font-medium">60</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-8 text-center">
+                    <p class="text-xs text-gray-800">© 2025 Vision X Corporation. All rights reserved. This is a conceptual demo.</p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // =============================================
+        // THREE.JS SCENE SETUP
+        // =============================================
+        const canvas = document.getElementById('three-canvas');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 0, 8);
+
+        const renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            antialias: true,
+            alpha: true,
+        });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+
+        // Update canvas status
+        const canvasStatus = document.getElementById('canvas-status');
+        if (renderer.getContext()) {
+            canvasStatus.textContent = 'WebGL Active';
+        }
+
+        // =============================================
+        // LIGHTING
+        // =============================================
+        const ambientLight = new THREE.AmbientLight(0x111122, 0.5);
+        scene.add(ambientLight);
+
+        const pointLight1 = new THREE.PointLight(0x00ffff, 2, 50);
+        pointLight1.position.set(5, 3, 5);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0x7800ff, 2, 50);
+        pointLight2.position.set(-5, -3, 5);
+        scene.add(pointLight2);
+
+        const pointLight3 = new THREE.PointLight(0xff0080, 1, 50);
+        pointLight3.position.set(0, 5, -5);
+        scene.add(pointLight3);
+
+        // =============================================
+        // 3D OBJECTS - LAYERED FUTURISTIC CORE
+        // =============================================
+        const coreGroup = new THREE.Group();
+        scene.add(coreGroup);
+
+        // Inner glowing sphere
+        const innerSphereGeo = new THREE.IcosahedronGeometry(0.6, 2);
+        const innerSphereMat = new THREE.MeshStandardMaterial({
+            color: 0x00ffff,
+            emissive: 0x00ffff,
+            emissiveIntensity: 0.8,
+            metalness: 0.9,
+            roughness: 0.1,
+            wireframe: false,
+        });
+        const innerSphere = new THREE.Mesh(innerSphereGeo, innerSphereMat);
+        coreGroup.add(innerSphere);
+
+        // Inner wireframe icosahedron
+        const innerWireGeo = new THREE.IcosahedronGeometry(0.8, 1);
+        const innerWireMat = new THREE.MeshBasicMaterial({
+            color: 0x00ffff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.4,
+        });
+        const innerWire = new THREE.Mesh(innerWireGeo, innerWireMat);
+        coreGroup.add(innerWire);
+
+        // Middle torus ring 1
+        const torusGeo1 = new THREE.TorusGeometry(1.2, 0.04, 16, 100);
+        const torusMat1 = new THREE.MeshStandardMaterial({
+            color: 0x7800ff,
+            emissive: 0x7800ff,
+            emissiveIntensity: 0.5,
+            metalness: 1.0,
+            roughness: 0.2,
+        });
+        const torus1 = new THREE.Mesh(torusGeo1, torusMat1);
+        torus1.rotation.x = Math.PI / 3;
+        coreGroup.add(torus1);
+
+        // Middle torus ring 2
+        const torusGeo2 = new THREE.TorusGeometry(1.4, 0.03, 16, 100);
+        const torusMat2 = new THREE.MeshStandardMaterial({
+            color: 0x00ffff,
+            emissive: 0x00ffff,
+            emissiveIntensity: 0.3,
+            metalness: 1.0,
+            roughness: 0.2,
+        });
+        const torus2 = new THREE.Mesh(torusGeo2, torusMat2);
+        torus2.rotation.x = -Math.PI / 4;
+        torus2.rotation.y = Math.PI / 6;
+        coreGroup.add(torus2);
+
+        // Middle torus ring 3
+        const torusGeo3 = new THREE.TorusGeometry(1.6, 0.025, 16, 100);
+        const torusMat3 = new THREE.MeshStandardMaterial({
+            color: 0xff0080,
+            emissive: 0xff0080,
+            emissiveIntensity: 0.3,
+            metalness: 1.0,
+            roughness: 0.2,
+        });
+        const torus3 = new THREE.Mesh(torusGeo3, torusMat3);
+        torus3.rotation.x = Math.PI / 2;
+        torus3.rotation.z = Math.PI / 5;
+        coreGroup.add(torus3);
+
+        // Outer wireframe dodecahedron
+        const outerGeo = new THREE.DodecahedronGeometry(2.0, 0);
+        const outerMat = new THREE.MeshBasicMaterial({
+            color: 0x7800ff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.15,
+        });
+        const outerShell = new THREE.Mesh(outerGeo, outerMat);
+        coreGroup.add(outerShell);
+
+        // Outer wireframe icosahedron
+        const outerIcoGeo = new THREE.IcosahedronGeometry(2.3, 1);
+        const outerIcoMat = new THREE.MeshBasicMaterial({
+            color: 0x00ffff,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.08,
+        });
+        const outerIco = new THREE.Mesh(outerIcoGeo, outerIcoMat);
+        coreGroup.add(outerIco);
+
+        // =============================================
+        // PARTICLE STARFIELD
+        // =============================================
+        const particleCount = 2000;
+        const particleGeo = new THREE.BufferGeometry();
+        const particlePositions = new Float32Array(particleCount * 3);
+        const particleSizes = new Float32Array(particleCount);
+
+        for (let i = 0; i < particleCount; i++) {
+            const i3 = i * 3;
+            const radius = 5 + Math.random() * 25;
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.acos(2 * Math.random() - 1);
+            particlePositions[i3] = radius * Math.sin(phi) * Math.cos(theta);
+            particlePositions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+            particlePositions[i3 + 2] = radius * Math.cos(phi);
+            particleSizes[i] = Math.random() * 2 + 0.5;
+        }
+
+        particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+        particleGeo.setAttribute('size', new THREE.BufferAttribute(particleSizes, 1));
+
+        const particleMat = new THREE.PointsMaterial({
+            color: 0x44aaff,
+            size: 0.03,
+            transparent: true,
+            opacity: 0.6,
+            sizeAttenuation: true,
+            blending: THREE.AdditiveBlending,
+        });
+
+        const particles = new THREE.Points(particleGeo, particleMat);
+        scene.add(particles);
+
+        // Closer dust particles
+        const dustCount = 500;
+        const dustGeo = new THREE.BufferGeometry();
+        const dustPositions = new Float32Array(dustCount * 3);
+
+        for (let i = 0; i < dustCount; i++) {
+            const i3 = i * 3;
+            dustPositions[i3] = (Math.random() - 0.5) * 15;
+            dustPositions[i3 + 1] = (Math.random() - 0.5) * 15;
+            dustPositions[i3 + 2] = (Math.random() - 0.5) * 15;
+        }
+
+        dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+
+        const dustMat = new THREE.PointsMaterial({
+            color: 0x00ffff,
+            size: 0.02,
+            transparent: true,
+            opacity: 0.3,
+            sizeAttenuation: true,
+            blending: THREE.AdditiveBlending,
+        });
+
+        const dustParticles = new THREE.Points(dustGeo, dustMat);
+        scene.add(dustParticles);
+
+        // =============================================
+        // MOUSE TRACKING
+        // =============================================
+        const mouse = { x: 0, y: 0 };
+        const targetRotation = { x: 0, y: 0 };
+        const currentRotation = { x: 0, y: 0 };
+
+        document.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            targetRotation.y = mouse.x * 0.3;
+            targetRotation.x = mouse.y * 0.2;
+        });
+
+        // =============================================
+        // SCROLL STATE
+        // =============================================
+        let scrollProgress = 0;
+        let explodeFactor = 0;
+        let cameraTarget = { x: 0, y: 0, z: 8 };
+
+        // =============================================
+        // GSAP SCROLL ANIMATIONS
+        // =============================================
+        gsap.registerPlugin(ScrollTrigger);
+
+        // Hero text animations on load
+        gsap.from('#hero-subtitle', {
+            y: 30,
+            opacity: 0,
+            duration: 1,
+            delay: 0.2,
+            ease: 'power3.out',
+        });
+
+        gsap.from('#hero-title', {
+            y: 50,
+            opacity: 0,
+            duration: 1.2,
+            delay: 0.4,
+            ease: 'power3.out',
+        });
+
+        gsap.from('#hero-desc', {
+            y: 30,
+            opacity: 0,
+            duration: 1,
+            delay: 0.7,
+            ease: 'power3.out',
+        });
+
+        // Scroll-driven 3D camera and exploded view
+        ScrollTrigger.create({
+            trigger: '#exploded',
+            start: 'top bottom',
+            end: 'bottom top',
+            scrub: 1.5,
+            onUpdate: (self) => {
+                scrollProgress = self.progress;
+                explodeFactor = Math.min(self.progress * 2.5, 1);
+
+                // Camera movement
+                cameraTarget.z = 8 - scrollProgress * 3;
+                cameraTarget.x = Math.sin(scrollProgress * Math.PI * 0.5) * 2;
+                cameraTarget.y = scrollProgress * 1;
+            },
+        });
+
+        // Hotspot reveals
+        ScrollTrigger.create({
+            trigger: '#exploded',
+            start: 'top 60%',
+            end: 'top 20%',
+            scrub: 1,
+            onUpdate: (self) => {
+                const hotspots = document.querySelectorAll('.hotspot');
+                hotspots.forEach((h, i) => {
+                    const threshold = (i + 1) * 0.25;
+                    if (self.progress > threshold) {
+                        h.classList.add('visible');
+                        // Animate stat bars
+                        const bar = h.querySelector('.stat-bar-fill');
+                        if (bar) {
+                            bar.style.width = bar.dataset.width;
+                        }
+                    }
+                });
+            },
+        });
+
+        // Tech section text
+        gsap.from('#tech-title', {
+            scrollTrigger: {
+                trigger: '#exploded',
+                start: 'top 70%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 40,
+            opacity: 0,
+            duration: 1,
+            ease: 'power3.out',
+        });
+
+        gsap.from('#tech-desc', {
+            scrollTrigger: {
+                trigger: '#exploded',
+                start: 'top 60%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 30,
+            opacity: 0,
+            duration: 1,
+            delay: 0.2,
+            ease: 'power3.out',
+        });
+
+        // Features section
+        gsap.from('.feature-title', {
+            scrollTrigger: {
+                trigger: '#features',
+                start: 'top 70%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 40,
+            opacity: 0,
+            duration: 1,
+            ease: 'power3.out',
+        });
+
+        gsap.from('.feature-desc', {
+            scrollTrigger: {
+                trigger: '#features',
+                start: 'top 65%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 30,
+            opacity: 0,
+            duration: 1,
+            delay: 0.2,
+            ease: 'power3.out',
+        });
+
+        gsap.from('.feature-card', {
+            scrollTrigger: {
+                trigger: '#features',
+                start: 'top 55%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 60,
+            opacity: 0,
+            duration: 0.8,
+            stagger: 0.15,
+            ease: 'power3.out',
+        });
+
+        // Specs section
+        gsap.from('.spec-title', {
+            scrollTrigger: {
+                trigger: '#specs',
+                start: 'top 70%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 40,
+            opacity: 0,
+            duration: 1,
+            ease: 'power3.out',
+        });
+
+        gsap.from('.spec-item', {
+            scrollTrigger: {
+                trigger: '.spec-grid',
+                start: 'top 75%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 40,
+            opacity: 0,
+            duration: 0.6,
+            stagger: 0.1,
+            ease: 'power3.out',
+        });
+
+        // CTA section
+        gsap.from('.cta-title', {
+            scrollTrigger: {
+                trigger: '.cta-title',
+                start: 'top 75%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 40,
+            opacity: 0,
+            duration: 1,
+            ease: 'power3.out',
+        });
+
+        gsap.from('.cta-desc', {
+            scrollTrigger: {
+                trigger: '.cta-desc',
+                start: 'top 80%',
+                toggleActions: 'play none none reverse',
+            },
+            y: 30,
+            opacity: 0,
+            duration: 1,
+            delay: 0.2,
+            ease: 'power3.out',
+        });
+
+        // =============================================
+        // FPS COUNTER
+        // =============================================
+        let frameCount = 0;
+        let lastTime = performance.now();
+        const fpsDisplay = document.getElementById('fps-counter');
+
+        function updateFPS() {
+            frameCount++;
+            const now = performance.now();
+            if (now - lastTime >= 1000) {
+                fpsDisplay.textContent = frameCount;
+                frameCount = 0;
+                lastTime = now;
+            }
+        }
+
+        // =============================================
+        // ANIMATION LOOP
+        // =============================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+            const delta = clock.getDelta();
+
+            // Lerp mouse rotation
+            currentRotation.x += (targetRotation.x - currentRotation.x) * 0.05;
+            currentRotation.y += (targetRotation.y - currentRotation.y) * 0.05;
+
+            // Core group base rotation
+            coreGroup.rotation.y = elapsed * 0.15 + currentRotation.y;
+            coreGroup.rotation.x = Math.sin(elapsed * 0.1) * 0.1 + currentRotation.x;
+
+            // Inner sphere pulsing
+            const pulse = 1 + Math.sin(elapsed * 2) * 0.05;
+            innerSphere.scale.set(pulse, pulse, pulse);
+            innerSphereMat.emissiveIntensity = 0.5 + Math.sin(elapsed * 3) * 0.3;
+
+            // Inner wireframe rotation
+            innerWire.rotation.y = -elapsed * 0.3;
+            innerWire.rotation.x = elapsed * 0.2;
+
+            // Torus rotations
+            torus1.rotation.y = elapsed * 0.4;
+            torus1.rotation.z = elapsed * 0.2;
+            torus2.rotation.y = -elapsed * 0.3;
+            torus2.rotation.z = -elapsed * 0.15;
+            torus3.rotation.y = elapsed * 0.25;
+            torus3.rotation.x = Math.PI / 2 + elapsed * 0.1;
+
+            // Outer shell rotation
+            outerShell.rotation.y = -elapsed * 0.08;
+            outerShell.rotation.x = elapsed * 0.05;
+            outerIco.rotation.y = elapsed * 0.06;
+            outerIco.rotation.z = elapsed * 0.03;
+
+            // EXPLODED VIEW EFFECT
+            const ef = explodeFactor;
+
+            // Move torus rings outward
+            torus1.position.set(
+                Math.sin(elapsed * 0.4) * ef * 0.3,
+                ef * 1.2,
+                Math.cos(elapsed * 0.4) * ef * 0.3
+            );
+            torus1.scale.setScalar(1 + ef * 0.3);
+
+            torus2.position.set(
+                ef * -1.0,
+                ef * -0.5,
+                ef * 0.5
+            );
+            torus2.scale.setScalar(1 + ef * 0.3);
+
+            torus3.position.set(
+                ef * 0.8,
+                ef * -0.8,
+                ef * -0.3
+            );
+            torus3.scale.setScalar(1 + ef * 0.3);
+
+            // Expand outer shells
+            outerShell.scale.setScalar(1 + ef * 0.8);
+            outerShell.material.opacity = 0.15 - ef * 0.08;
+
+            outerIco.scale.setScalar(1 + ef * 1.0);
+            outerIco.material.opacity = 0.08 + ef * 0.1;
+
+            // Inner sphere emissive increases during explode
+            innerSphereMat.emissiveIntensity = 0.5 + Math.sin(elapsed * 3) * 0.3 + ef * 1.0;
+
+            // Camera lerp
+            camera.position.x += (cameraTarget.x - camera.position.x) * 0.03;
+            camera.position.y += (cameraTarget.y - camera.position.y) * 0.03;
+            camera.position.z += (cameraTarget.z - camera.position.z) * 0.03;
+            camera.lookAt(0, 0, 0);
+
+            // Particle motion with mouse
+            particles.rotation.y = elapsed * 0.02 + currentRotation.y * 0.1;
+            particles.rotation.x = currentRotation.x * 0.1;
+
+            dustParticles.rotation.y = -elapsed * 0.01 + currentRotation.y * 0.2;
+            dustParticles.rotation.x = elapsed * 0.005 + currentRotation.x * 0.15;
+
+            // Animate dust particles floating
+            const dustPos = dustParticles.geometry.attributes.position;
+            for (let i = 0; i < dustCount; i++) {
+                const i3 = i * 3;
+                dustPos.array[i3 + 1] += Math.sin(elapsed + i * 0.1) * 0.001;
+            }
+            dustPos.needsUpdate = true;
+
+            // Light animation
+            pointLight1.position.x = Math.sin(elapsed * 0.5) * 6;
+            pointLight1.position.z = Math.cos(elapsed * 0.5) * 6;
+            pointLight2.position.x = Math.sin(elapsed * 0.3 + 2) * -6;
+            pointLight2.position.z = Math.cos(elapsed * 0.3 + 2) * 6;
+            pointLight3.position.y = Math.sin(elapsed * 0.4) * 5;
+
+            renderer.render(scene, camera);
+            updateFPS();
+        }
+
+        animate();
+
+        // =============================================
+        // RESIZE HANDLER
+        // =============================================
+        window.addEventListener('resize', () => {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        });
+
+        // =============================================
+        // HEADER SCROLL EFFECT
+        // =============================================
+        let lastScrollY = 0;
+        const header = document.getElementById('main-header');
+
+        window.addEventListener('scroll', () => {
+            const currentScrollY = window.scrollY;
+            if (currentScrollY > 100) {
+                header.style.background = 'rgba(10, 10, 15, 0.8)';
+            } else {
+                header.style.background = 'transparent';
+            }
+            lastScrollY = currentScrollY;
+        });
+
+        // =============================================
+        // INTERACTIVE CANVAS POINTER EVENTS
+        // =============================================
+        canvas.style.pointerEvents = 'auto';
+
+        canvas.addEventListener('mousemove', (e) => {
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            targetRotation.y = mouse.x * 0.3;
+            targetRotation.x = mouse.y * 0.2;
+        });
+
+        // Pass click events through canvas to content below
+        canvas.addEventListener('click', (e) => {
+            canvas.style.pointerEvents = 'none';
+            const elementBelow = document.elementFromPoint(e.clientX, e.clientY);
+            if (elementBelow) {
+                elementBelow.click();
+            }
+            canvas.style.pointerEvents = 'auto';
+        });
+
+        // Touch support
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                mouse.x = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+                mouse.y = -(e.touches[0].clientY / window.innerHeight) * 2 + 1;
+                targetRotation.y = mouse.x * 0.3;
+                targetRotation.x = mouse.y * 0.2;
+            }
+        });
+
+        console.log('%c VISION X ', 'background: linear-gradient(135deg, #00ffff, #7800ff); color: white; font-size: 20px; padding: 10px; border-radius: 5px;');
+        console.log('%c Next Gen Spatial Computing Experience loaded successfully.', 'color: #00ffff; font-size: 12px;');
+    </script>
+</body>
+</html>
